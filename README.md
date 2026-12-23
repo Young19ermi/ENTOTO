@@ -1,4 +1,4 @@
-# Nimara UI-only Storefront (demo.nimara.store replica)
+<!-- # Nimara UI-only Storefront (demo.nimara.store replica)
 
 Frontend-only React + Vite + Tailwind replica of https://demo.nimara.store/. No backend, auth, or payments.
 
@@ -24,4 +24,4 @@ placeholder artwork (swap in your image URLs). The two **Gear** items are mock d
 
 ## Not included (backend-driven in the original)
 Mega-menu dropdowns, filters drawer, pagination, sign-in/account, checkout, locale modal. Cart/state is in-memory React state.
-See `NOTICE.md` and `LICENSE` (original repo license). Aspekta font: SIL OFL 1.1.
+See `NOTICE.md` and `LICENSE` (original repo license). Aspekta font: SIL OFL 1.1. -->
