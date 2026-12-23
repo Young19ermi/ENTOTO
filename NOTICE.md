@@ -1,0 +1,1 @@
+This is a standalone UI-only demo prepared from a user-provided Nimara repository archive. It intentionally contains only this Vite/React app and mock catalog data; the Saleor/backend integration code from the original repository is not included. The original repository license is included for reference.

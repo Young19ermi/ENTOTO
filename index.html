@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" suppressHydrationWarning>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Nimara is a flexible headless storefront built on Saleor. Quick to deploy, easy to integrate, with an intuitive UI for management and customization." />
+    <title>ENTOTO</title>
+    <link rel="preload" href="/fonts/Aspekta-400.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      /* same logic as the real storefront's theme-preload-script: no flash of wrong theme */
+      try {
+        var t = localStorage.getItem("theme");
+        var dark = t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="flex min-h-[100dvh] flex-col bg-background font-sans transition-colors">
+    <div id="root" class="flex min-h-[100dvh] flex-1 flex-col"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
