@@ -95,7 +95,7 @@ export function HomePage({ products }: { products: Product[] }) {
             <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,.65),rgba(0,0,0,.1)_70%)]" />
 
             <img
-              src="./public/image2.jpg"
+              src="/image2.jpg"
               alt={hero?.name ?? "Featured products"}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -107,7 +107,7 @@ export function HomePage({ products }: { products: Product[] }) {
       <section className="mb-8 sm:mb-16">
         <div className="relative flex min-h-[12rem] items-end overflow-hidden bg-stone-200 p-6 sm:min-h-[16rem] sm:p-10 lg:p-12">
           <img
-            src="./public//backgroung.png"
+            src="/backgroung.png"
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
