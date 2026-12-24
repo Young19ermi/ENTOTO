@@ -1,37 +1,45 @@
-import { categories, slugOf } from '../data/products';
-import { Logo } from './Logo';
 
-const help = ['About us', 'FAQ', 'Privacy Policy', 'Contact', 'Terms of Use'];
-export const Footer = ({ onCookies }: { onCookies: () => void }) => (
-  <footer className="mt-8 bg-muted text-sm text-primary transition-[background-color]">
-    <div className="container">
-      <div className="flex flex-wrap justify-between gap-8 py-8">
-        <div className="grid w-full grid-cols-2 grid-rows-[max-content,max-content] place-items-start justify-start gap-6 md:grid-cols-4">
-          <div className="col-span-2 row-span-2 grid grid-cols-subgrid grid-rows-subgrid md:col-span-1">
-            <div className="col-span-2 flex justify-center md:col-span-1 md:justify-start"><Logo /></div>
-            {/* <p className="col-span-2 flex justify-center md:col-span-1 md:justify-start"><a className="hover:underline" href="https://github.com/mirumee/nimara-ecommerce" target="_blank" rel="noopener noreferrer">This is the demo version of Nimara Store.</a></p> */}
-          </div>
-          <div className="row-span-2 grid grid-cols-subgrid grid-rows-subgrid md:col-span-1">
-            <span className="flex items-center text-primary">Our products</span>
-            <div className="flex flex-col gap-4">{categories.map(c => <span key={c}><a className="hover:underline" href={`#/categories/${slugOf(c)}`}>{c}</a></span>)}</div>
-          </div>
-          <div className="row-span-2 grid grid-cols-subgrid grid-rows-subgrid md:col-span-1">
-            <span className="flex items-center text-primary">Marketplace</span>
-            <div className="flex flex-col gap-4"><a className="hover:underline" href="#/sign-in">Sign In</a><a className="hover:underline" href="#/sign-up">Sign Up</a></div>
-          </div>
-          <div className="row-span-2 grid grid-cols-subgrid grid-rows-subgrid md:col-span-1">
-            <span className="flex items-center text-primary">Help</span>
-            <div className="flex flex-col gap-4">{help.map(h => <span key={h}><a className="inline hover:underline" href="#/">{h}</a></span>)}<span><button className="hover:underline" onClick={onCookies}>Cookie settings</button></span></div>
-          </div>
+import { Logo } from "./Logo";
+
+export const Footer = ({ onCookies }: { onCookies: () => void }) => {
+  return (
+    <footer className="border-t border-border">
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-12 md:grid-cols-3">
+        <div className="flex flex-col gap-4">
+          <Logo />
+          <p className="max-w-xs text-sm text-muted-foreground">
+            Discover thoughtfully selected products for everyday living.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <h3 className="text-sm font-semibold">Explore</h3>
+          <a className="text-sm hover:underline" href="#/">
+            Home
+          </a>
+          <a className="text-sm hover:underline" href="#/search">
+            All Products
+          </a>
+          <a className="text-sm hover:underline" href="#/cart">
+            Shopping Bag
+          </a>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <h3 className="text-sm font-semibold">Information</h3>
+          <button
+            type="button"
+            onClick={onCookies}
+            className="w-fit text-left text-sm hover:underline"
+          >
+            Cookie Preferences
+          </button>
         </div>
       </div>
-    </div>
-    <div className="container">
-      <div className="flex flex-wrap justify-between gap-4 border-t border-muted-foreground/50 py-8 text-muted-foreground">
-        <span className="flex-grow basis-full text-center sm:basis-1 sm:text-left">© ENTOTO {new Date().getFullYear()}</span>
-        <span className="flex-grow basis-full text-center sm:basis-1">Made with ❤️ by <a className="hover:underline" href="https://mirumee.com" target="_blank" rel="noopener noreferrer">Elevate Tech.</a></span>
-        <span className="flex-grow basis-full text-center sm:basis-1 sm:text-right"><a className="hover:underline" href="https://github.com/mirumee/nimara-ecommerce" target="_blank" rel="noopener noreferrer">An open-source storefront for everyone</a></span>
+
+      <div className="border-t border-border px-6 py-5 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} ENTOTO. All rights reserved.
       </div>
-    </div>
-  </footer>
-);
+    </footer>
+  );
+};

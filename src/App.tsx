@@ -1,57 +1,336 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CookieBanner } from './components/CookieBanner';
-import { Footer } from './components/Footer';
-import { Header } from './components/Header';
-import { CartPage, CartSkeleton, HomePage, HomeSkeleton, ListingPage, ListingSkeleton, ProductPage, ProductSkeleton, type CartApi, type CartLine } from './components/Pages';
-import { Toaster } from './lib/toast';
-import type { Product } from './data/products';
 
-const parse = () => {
-  const [path, qs = ''] = (location.hash.slice(1) || '/').split('?'); const q = new URLSearchParams(qs).get('q') || '';
-  const seg = path.split('/').filter(Boolean);
-  return { key: path + '?' + q, seg, q };
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { CookieBanner } from "./components/CookieBanner";
+import { Footer } from "./components/Footer";
+import { Header } from "./components/Header";
+
+import {
+  CartPage,
+  CartSkeleton,
+  HomePage,
+  HomeSkeleton,
+  ListingPage,
+  ListingSkeleton,
+  ProductPage,
+  ProductSkeleton,
+  type CartApi,
+  type CartLine,
+} from "./components/Pages";
+
+import { Toaster } from "./lib/toast";
+
+import {
+  fetchProducts,
+  type Product,
+} from "./data/products";
+
+/* HASH ROUTER */
+
+type Route = {
+  key: string;
+  seg: string[];
+  q: string;
 };
-const LOAD_MS = 450;
+
+const parse = (): Route => {
+  const hash = window.location.hash.slice(1) || "/";
+  const [path, queryString = ""] = hash.split("?");
+
+  const params = new URLSearchParams(queryString);
+
+  return {
+    key: `${path}?${params.get("q") || ""}`,
+    seg: path.split("/").filter(Boolean),
+    q: params.get("q") || "",
+  };
+};
+
+const LOAD_MS = 300;
+
+/* APPLICATION */
 
 export default function App() {
-  const [route, setRoute] = useState(parse); const [loading, setLoading] = useState(false);
-  const [lines, setLines] = useState<CartLine[]>([]);
-  const [consent, setConsent] = useState<string | null>(() => { try { return localStorage.getItem('consent'); } catch { return null; } });
-  const [cookieOpen, setCookieOpen] = useState(false);
+  const [route, setRoute] = useState<Route>(parse);
+  const [routeLoading, setRouteLoading] = useState(false);
 
-  // Route change → skeleton (like Next's loading.tsx) → content fades in.
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
-    const h = () => { setRoute(parse()); setLoading(true); window.scrollTo({ top: 0 }); clearTimeout(t); t = setTimeout(() => setLoading(false), LOAD_MS); };
-    window.addEventListener('hashchange', h); return () => { window.removeEventListener('hashchange', h); clearTimeout(t); };
+  /* BACKEND PRODUCTS */
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  /* CART */
+
+  const [lines, setLines] = useState<CartLine[]>([]);
+
+  const addToCart = useCallback(
+    (product: Product, size?: string) => {
+      setLines((previous) => {
+        const id = `${product.id}:${size ?? ""}`;
+
+        const existing = previous.find(
+          (line) => line.id === id,
+        );
+
+        if (existing) {
+          return previous.map((line) =>
+            line.id === id
+              ? { ...line, qty: line.qty + 1 }
+              : line,
+          );
+        }
+
+        return [
+          ...previous,
+          {
+            id,
+            product,
+            size,
+            qty: 1,
+          },
+        ];
+      });
+    },
+    [],
+  );
+
+  const setCartQuantity = useCallback(
+    (id: string, quantity: number) => {
+      setLines((previous) =>
+        previous
+          .map((line) =>
+            line.id === id
+              ? { ...line, qty: quantity }
+              : line,
+          )
+          .filter((line) => line.qty > 0),
+      );
+    },
+    [],
+  );
+
+  const removeFromCart = useCallback((id: string) => {
+    setLines((previous) =>
+      previous.filter((line) => line.id !== id),
+    );
   }, []);
 
-  const cart: CartApi = {
-    lines,
-    add: useCallback((p: Product, size?: string) => setLines(old => { const id = `${p.id}:${size ?? ''}`; return old.some(l => l.id === id) ? old.map(l => (l.id === id ? { ...l, qty: l.qty + 1 } : l)) : [...old, { id, product: p, size, qty: 1 }]; }), []),
-    setQty: (id, q) => setLines(old => old.map(l => (l.id === id ? { ...l, qty: q } : l)).filter(l => l.qty > 0)),
-    remove: id => setLines(old => old.filter(l => l.id !== id)),
+  const cart = useMemo<CartApi>(
+    () => ({
+      lines,
+      add: addToCart,
+      setQty: setCartQuantity,
+      remove: removeFromCart,
+    }),
+    [lines, addToCart, setCartQuantity, removeFromCart],
+  );
+
+  const cartCount = lines.reduce(
+    (total, line) => total + line.qty,
+    0,
+  );
+
+  /* COOKIE CONSENT */
+
+  const [consent, setConsent] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("consent");
+    } catch {
+      return null;
+    }
+  });
+
+  const [cookieOpen, setCookieOpen] = useState(false);
+
+  const chooseCookieConsent = (
+    value: "accepted" | "rejected",
+  ) => {
+    try {
+      localStorage.setItem("consent", value);
+    } catch {
+      // Continue if local storage is unavailable.
+    }
+
+    setConsent(value);
+    setCookieOpen(false);
   };
 
-  const [a, b] = route.seg;
+  /* FETCH PRODUCTS */
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadProducts = async () => {
+      setProductsLoading(true);
+      setProductsError(null);
+
+      try {
+        const result = await fetchProducts();
+
+        if (!cancelled) {
+          setProducts(result);
+        }
+      } catch (error: unknown) {
+        if (!cancelled) {
+          setProductsError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load products.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setProductsLoading(false);
+        }
+      }
+    };
+
+    loadProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [retry]);
+
+  /* ROUTE CHANGES */
+
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout>;
+
+    const handleRouteChange = () => {
+      setRoute(parse());
+      setRouteLoading(true);
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+
+      clearTimeout(timeout);
+
+      timeout = setTimeout(() => {
+        setRouteLoading(false);
+      }, LOAD_MS);
+    };
+
+    window.addEventListener("hashchange", handleRouteChange);
+
+    return () => {
+      window.removeEventListener("hashchange", handleRouteChange);
+      clearTimeout(timeout);
+    };
+  }, []);
+
+  /* CURRENT PAGE */
+
+  const [first, second] = route.seg;
+
   const page = (() => {
-    if (!a) return { sk: <HomeSkeleton />, el: <HomePage /> };
-    if (a === 'categories') return { sk: <ListingSkeleton />, el: <ListingPage category={b} /> };
-    if (a === 'search') return { sk: <ListingSkeleton />, el: <ListingPage q={route.q} /> };
-    if (a === 'products' && b) return { sk: <ProductSkeleton />, el: <ProductPage slug={b} cart={cart} /> };
-    if (a === 'cart') return { sk: <CartSkeleton />, el: <CartPage cart={cart} /> };
-    return { sk: <ListingSkeleton />, el: <ListingPage /> };
+    if (!first) {
+      return {
+        skeleton: <HomeSkeleton />,
+        element: <HomePage products={products} />,
+      };
+    }
+
+    if (first === "search") {
+      return {
+        skeleton: <ListingSkeleton />,
+        element: (
+          <ListingPage
+            products={products}
+            q={route.q}
+          />
+        ),
+      };
+    }
+
+    if (first === "products" && second) {
+      return {
+        skeleton: <ProductSkeleton />,
+        element: (
+          <ProductPage
+            slug={second}
+            products={products}
+            cart={cart}
+          />
+        ),
+      };
+    }
+
+    if (first === "cart") {
+      return {
+        skeleton: <CartSkeleton />,
+        element: <CartPage cart={cart} />,
+      };
+    }
+
+    return {
+      skeleton: <ListingSkeleton />,
+      element: <ListingPage products={products} />,
+    };
   })();
-  const choose = (v: 'accepted' | 'rejected') => { try { localStorage.setItem('consent', v); } catch {} setConsent(v); setCookieOpen(false); };
+
+  /* RENDER */
 
   return (
     <Toaster>
-      <Header count={lines.reduce((s, l) => s + l.qty, 0)} />
-      <main className="container flex h-screen flex-1 items-stretch">
-        {loading ? <div className="w-full" aria-busy="true">{page.sk}</div> : <div key={route.key} className="flex w-full animate-in fade-in duration-300">{page.el}</div>}
-      </main>
-      <Footer onCookies={() => setCookieOpen(true)} />
-      {(!consent || cookieOpen) && <CookieBanner onChoose={choose} />}
+      <div className="flex min-h-screen flex-col bg-background">
+        <Header
+          count={cartCount}
+          products={products}
+        />
+
+        <main className="container flex w-full flex-1 items-start">
+          {productsLoading ? (
+            <div className="w-full" aria-busy="true">
+              {page.skeleton}
+            </div>
+          ) : productsError ? (
+            <div className="flex min-h-[60vh] w-full flex-col items-center justify-center py-24 text-center">
+              <h1 className="text-2xl font-medium">
+                Unable to load products
+              </h1>
+
+              <p className="mt-3 max-w-md text-sm text-muted-foreground">
+                {productsError}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setRetry((value) => value + 1)}
+                className="mt-6 rounded-md bg-primary px-6 py-3 text-sm text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                Try again
+              </button>
+            </div>
+          ) : routeLoading ? (
+            <div className="w-full" aria-busy="true">
+              {page.skeleton}
+            </div>
+          ) : (
+            <div
+              key={route.key}
+              className="flex w-full animate-in fade-in duration-300"
+            >
+              {page.element}
+            </div>
+          )}
+        </main>
+
+        <Footer onCookies={() => setCookieOpen(true)} />
+
+        {(!consent || cookieOpen) && (
+          <CookieBanner onChoose={chooseCookieConsent} />
+        )}
+      </div>
     </Toaster>
   );
 }
