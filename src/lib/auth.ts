@@ -149,3 +149,17 @@ export async function customerFetch(
     cache: "no-store",
   });
 }
+export type CustomerProfile = Customer & {
+  customerId: string;
+  createdAt: string;
+};
+
+export async function getCustomerProfile(): Promise<CustomerProfile> {
+  const response = await customerFetch("/auth/me");
+
+  if (!response.ok) {
+    throw new Error("Unable to load customer profile.");
+  }
+
+  return response.json() as Promise<CustomerProfile>;
+}

@@ -1,15 +1,11 @@
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckoutPage } from "./components/CheckoutPage";
 import { CookieBanner } from "./components/CookieBanner";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
-
+import AuthPage from "./pages/AuthPage";
+import { getCustomerSession, logoutCustomer } from "./lib/auth";
 import {
   CartPage,
   CartSkeleton,
@@ -22,15 +18,8 @@ import {
   type CartApi,
   type CartLine,
 } from "./components/Pages";
-
 import { Toaster } from "./lib/toast";
-
-import {
-  fetchProducts,
-  type Product,
-} from "./data/products";
-
-/* HASH ROUTER */
+import { fetchProducts, type Product } from "./data/products";
 
 type Route = {
   key: string;
@@ -41,11 +30,10 @@ type Route = {
 const parse = (): Route => {
   const hash = window.location.hash.slice(1) || "/";
   const [path, queryString = ""] = hash.split("?");
-
   const params = new URLSearchParams(queryString);
 
   return {
-    key: `${path}?${params.get("q") || ""}`,
+    key: `${path}?${queryString}`,
     seg: path.split("/").filter(Boolean),
     q: params.get("q") || "",
   };
@@ -53,13 +41,14 @@ const parse = (): Route => {
 
 const LOAD_MS = 300;
 
-/* APPLICATION */
-
 export default function App() {
   const [route, setRoute] = useState<Route>(parse);
   const [routeLoading, setRouteLoading] = useState(false);
+  const [customerSession, setCustomerSession] = useState(
+    () => getCustomerSession(),
+  );
 
-  /* BACKEND PRODUCTS */
+  /* PRODUCTS */
 
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -68,58 +57,52 @@ export default function App() {
 
   /* CART */
 
-  const [lines, setLines] = useState<CartLine[]>([]);
-
-  const addToCart = useCallback(
-    (product: Product, size?: string) => {
-      setLines((previous) => {
-        const id = `${product.id}:${size ?? ""}`;
-
-        const existing = previous.find(
-          (line) => line.id === id,
-        );
-
-        if (existing) {
-          return previous.map((line) =>
-            line.id === id
-              ? { ...line, qty: line.qty + 1 }
-              : line,
-          );
-        }
-
-        return [
-          ...previous,
-          {
-            id,
-            product,
-            size,
-            qty: 1,
-          },
-        ];
-      });
-    },
-    [],
-  );
-
-  const setCartQuantity = useCallback(
-    (id: string, quantity: number) => {
-      setLines((previous) =>
-        previous
-          .map((line) =>
-            line.id === id
-              ? { ...line, qty: quantity }
-              : line,
-          )
-          .filter((line) => line.qty > 0),
+  const [lines, setLines] = useState<CartLine[]>(() => {
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem("entoto_cart") ?? "[]",
       );
-    },
-    [],
-  );
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem("entoto_cart", JSON.stringify(lines));
+    } catch {
+      // Keep the bag in memory if storage is unavailable.
+    }
+  }, [lines]);
+
+  const addToCart = useCallback((product: Product, size?: string) => {
+    setLines((previous) => {
+      const id = `${product.id}:${size ?? ""}`;
+      const existing = previous.find((line) => line.id === id);
+
+      if (existing) {
+        return previous.map((line) =>
+          line.id === id ? { ...line, qty: line.qty + 1 } : line,
+        );
+      }
+
+      return [...previous, { id, product, size, qty: 1 }];
+    });
+  }, []);
+
+  const setCartQuantity = useCallback((id: string, quantity: number) => {
+    setLines((previous) =>
+      previous
+        .map((line) =>
+          line.id === id ? { ...line, qty: quantity } : line,
+        )
+        .filter((line) => line.qty > 0),
+    );
+  }, []);
 
   const removeFromCart = useCallback((id: string) => {
-    setLines((previous) =>
-      previous.filter((line) => line.id !== id),
-    );
+    setLines((previous) => previous.filter((line) => line.id !== id));
   }, []);
 
   const cart = useMemo<CartApi>(
@@ -132,10 +115,7 @@ export default function App() {
     [lines, addToCart, setCartQuantity, removeFromCart],
   );
 
-  const cartCount = lines.reduce(
-    (total, line) => total + line.qty,
-    0,
-  );
+  const cartCount = lines.reduce((total, line) => total + line.qty, 0);
 
   /* COOKIE CONSENT */
 
@@ -149,15 +129,12 @@ export default function App() {
 
   const [cookieOpen, setCookieOpen] = useState(false);
 
-  const chooseCookieConsent = (
-    value: "accepted" | "rejected",
-  ) => {
+  const chooseCookieConsent = (value: "accepted" | "rejected") => {
     try {
       localStorage.setItem("consent", value);
     } catch {
-      // Continue if local storage is unavailable.
+      // Continue if storage is unavailable.
     }
-
     setConsent(value);
     setCookieOpen(false);
   };
@@ -173,51 +150,39 @@ export default function App() {
 
       try {
         const result = await fetchProducts();
-
-        if (!cancelled) {
-          setProducts(result);
-        }
+        if (!cancelled) setProducts(result);
       } catch (error: unknown) {
         if (!cancelled) {
           setProductsError(
-            error instanceof Error
-              ? error.message
-              : "Unable to load products.",
+            error instanceof Error ? error.message : "Unable to load products.",
           );
         }
       } finally {
-        if (!cancelled) {
-          setProductsLoading(false);
-        }
+        if (!cancelled) setProductsLoading(false);
       }
     };
 
-    loadProducts();
+    void loadProducts();
 
     return () => {
       cancelled = true;
     };
   }, [retry]);
 
-  /* ROUTE CHANGES */
+  /* ROUTE AND SESSION CHANGES */
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout>;
 
     const handleRouteChange = () => {
+      setCustomerSession(getCustomerSession());
       setRoute(parse());
       setRouteLoading(true);
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
 
       clearTimeout(timeout);
-
-      timeout = setTimeout(() => {
-        setRouteLoading(false);
-      }, LOAD_MS);
+      timeout = setTimeout(() => setRouteLoading(false), LOAD_MS);
     };
 
     window.addEventListener("hashchange", handleRouteChange);
@@ -243,25 +208,14 @@ export default function App() {
     if (first === "search") {
       return {
         skeleton: <ListingSkeleton />,
-        element: (
-          <ListingPage
-            products={products}
-            q={route.q}
-          />
-        ),
+        element: <ListingPage products={products} q={route.q} />,
       };
     }
 
     if (first === "products" && second) {
       return {
         skeleton: <ProductSkeleton />,
-        element: (
-          <ProductPage
-            slug={second}
-            products={products}
-            cart={cart}
-          />
-        ),
+        element: <ProductPage slug={second} products={products} cart={cart} />,
       };
     }
 
@@ -272,21 +226,73 @@ export default function App() {
       };
     }
 
+    if (first === "sign-in" || first === "create-account") {
+      return {
+        skeleton: <HomeSkeleton />,
+        element: (
+          <AuthPage
+            key={first}
+            mode={first === "sign-in" ? "login" : "register"}
+          />
+        ),
+      };
+    }
+
+    if (first === "checkout") {
+      if (!customerSession) {
+        return {
+          skeleton: <CartSkeleton />,
+          element: (
+            <div className="mx-auto w-full max-w-md py-16 text-center">
+              <h1 className="text-2xl font-medium">Sign in to checkout</h1>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Log in or create an account to submit your order.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <a
+                  href="#/sign-in?next=checkout"
+                  className="rounded-md bg-primary px-6 py-3 text-sm text-primary-foreground"
+                >
+                  Log in
+                </a>
+                <a
+                  href="#/create-account?next=checkout"
+                  className="rounded-md border px-6 py-3 text-sm"
+                >
+                  Create account
+                </a>
+              </div>
+            </div>
+          ),
+        };
+      }
+
+      return {
+        skeleton: <CartSkeleton />,
+        element: (
+          <CheckoutPage
+            cart={cart}
+            onClear={() => setLines([])}
+            onExpired={() => {
+              logoutCustomer();
+              setCustomerSession(null);
+              window.location.hash = "/sign-in?next=checkout";
+            }}
+          />
+        ),
+      };
+    }
+
     return {
       skeleton: <ListingSkeleton />,
       element: <ListingPage products={products} />,
     };
   })();
 
-  /* RENDER */
-
   return (
     <Toaster>
       <div className="flex min-h-screen flex-col bg-background">
-        <Header
-          count={cartCount}
-          products={products}
-        />
+        <Header count={cartCount} products={products} />
 
         <main className="container flex w-full flex-1 items-start">
           {productsLoading ? (
@@ -295,14 +301,10 @@ export default function App() {
             </div>
           ) : productsError ? (
             <div className="flex min-h-[60vh] w-full flex-col items-center justify-center py-24 text-center">
-              <h1 className="text-2xl font-medium">
-                Unable to load products
-              </h1>
-
+              <h1 className="text-2xl font-medium">Unable to load products</h1>
               <p className="mt-3 max-w-md text-sm text-muted-foreground">
                 {productsError}
               </p>
-
               <button
                 type="button"
                 onClick={() => setRetry((value) => value + 1)}

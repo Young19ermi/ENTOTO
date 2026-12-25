@@ -1,12 +1,8 @@
-
 import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Logo } from "../components/Logo";
 import { useToast } from "../lib/toast";
-import {
-  loginCustomer,
-  registerCustomer,
-} from "../lib/auth";
+import { loginCustomer, registerCustomer } from "../lib/auth";
 import "./Auth.css";
 
 type AuthPageProps = {
@@ -16,6 +12,13 @@ type AuthPageProps = {
 export default function AuthPage({ mode }: AuthPageProps) {
   const isRegister = mode === "register";
   const { toast } = useToast();
+
+  const next = new URLSearchParams(
+    window.location.hash.split("?")[1] ?? "",
+  ).get("next");
+
+  const destination = next === "checkout" ? "/checkout" : "/";
+  const nextQuery = next === "checkout" ? "?next=checkout" : "";
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -29,6 +32,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pending) return;
     setError("");
 
     const normalizedPhone = phone.trim();
@@ -48,33 +52,32 @@ export default function AuthPage({ mode }: AuthPageProps) {
           password,
         });
 
-        toast({
-          description: "Your account has been created successfully.",
-          center: true,
-        });
-
-        if (result.accessToken && result.user) {
-          location.hash = "/";
-        } else {
-          location.hash = "/sign-in";
+        if (!result.accessToken || !result.user) {
+          toast({
+            description: "Account created. Please log in to continue.",
+            center: true,
+          });
+          window.location.hash = `/sign-in${nextQuery}`;
+          return;
         }
       } else {
         await loginCustomer(normalizedPhone, password);
-
-        toast({
-          description: "You are now logged in.",
-          center: true,
-        });
-
-        location.hash = "/";
       }
-    } catch (err) {
-      const message =
+
+      toast({
+        description: isRegister
+          ? "Your account has been created successfully."
+          : "You are now logged in.",
+        center: true,
+      });
+
+      window.location.hash = destination;
+    } catch (err: unknown) {
+      setError(
         err instanceof Error
           ? err.message
-          : "Something went wrong. Please try again.";
-
-      setError(message);
+          : "Something went wrong. Please try again.",
+      );
     } finally {
       setPending(false);
     }
@@ -83,9 +86,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
   return (
     <div className="auth-page">
       <section className="auth-container">
-        <div className="auth-brand">
-          <Logo height={22} />
-        </div>
+        <div className="auth-brand mb-6">{/* <Logo height={22} /> */}</div>
 
         <h1 className="auth-title">
           {isRegister ? "Create account" : "Log in"}
@@ -142,15 +143,9 @@ export default function AuthPage({ mode }: AuthPageProps) {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={
-                  isRegister
-                    ? "At least 8 characters"
-                    : ""
-                }
+                placeholder={isRegister ? "At least 8 characters" : ""}
                 minLength={isRegister ? 8 : undefined}
-                autoComplete={
-                  isRegister ? "new-password" : "current-password"
-                }
+                autoComplete={isRegister ? "new-password" : "current-password"}
                 required
                 disabled={pending}
               />
@@ -167,9 +162,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
 
           {isRegister && (
             <div className="auth-field">
-              <label htmlFor="confirmPassword">
-                Confirm password
-              </label>
+              <label htmlFor="confirmPassword">Confirm password</label>
               <div className="auth-password-wrap">
                 <input
                   id="confirmPassword"
@@ -228,13 +221,11 @@ export default function AuthPage({ mode }: AuthPageProps) {
         <div className="auth-divider" />
 
         <h2 className="auth-switch-title">
-          {isRegister
-            ? "Already have an account?"
-            : "Don't have an account?"}
+          {isRegister ? "Already have an account?" : "Don't have an account?"}
         </h2>
 
         <a
-          href={isRegister ? "#/sign-in" : "#/create-account"}
+          href={`#/${isRegister ? "sign-in" : "create-account"}${nextQuery}`}
           className="auth-secondary-button"
         >
           {isRegister ? "Log in" : "Create account"}

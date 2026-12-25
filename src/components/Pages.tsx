@@ -568,8 +568,13 @@ export function CartPage({ cart }: { cart: CartApi }) {
         <span>{fmt(subtotal)}</span>
       </div>
 
-      <Button className="mt-8 w-full" disabled>
-        Checkout coming soon
+      <Button className="mt-8 w-full">
+        <a
+          href="#/checkout"
+          // className="mt-8 w-full flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground"
+        >
+          Proceed to checkout
+        </a>
       </Button>
     </div>
   );
