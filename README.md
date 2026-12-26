@@ -25,3 +25,4 @@ placeholder artwork (swap in your image URLs). The two **Gear** items are mock d
 ## Not included (backend-driven in the original)
 Mega-menu dropdowns, filters drawer, pagination, sign-in/account, checkout, locale modal. Cart/state is in-memory React state.
 See `NOTICE.md` and `LICENSE` (original repo license). Aspekta font: SIL OFL 1.1. -->
+## ENTOTO - Entoto Store-Front
