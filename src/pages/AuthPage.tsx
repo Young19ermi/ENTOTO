@@ -17,9 +17,11 @@ export default function AuthPage({ mode }: AuthPageProps) {
     window.location.hash.split("?")[1] ?? "",
   ).get("next");
 
-  const destination = next === "checkout" ? "/checkout" : "/";
-  const nextQuery = next === "checkout" ? "?next=checkout" : "";
-
+const destination =
+  next === "checkout" ? "/checkout" :
+  next === "orders" ? "/orders" : "/";
+const nextQuery =
+  next === "checkout" || next === "orders" ? `?next=${next}` : "";
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -57,6 +59,7 @@ export default function AuthPage({ mode }: AuthPageProps) {
             description: "Account created. Please log in to continue.",
             center: true,
           });
+      
           window.location.hash = `/sign-in${nextQuery}`;
           return;
         }

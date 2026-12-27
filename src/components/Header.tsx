@@ -8,7 +8,8 @@ import { cn } from "../lib/cn";
 import { useTheme } from "../lib/theme";
 import { btn, Button, Sheet, Spinner } from "./ui";
 import { Logo } from "./Logo";
-
+import { ClipboardList, LogOut } from "lucide-react";
+import type { LoginResponse } from "../lib/auth";
 /* THEME TOGGLE */
 
 export const ThemeToggle = () => {
@@ -231,9 +232,13 @@ export function SearchForm({
 export function Header({
   count,
   products,
+  customerSession,
+  onLogout,
 }: {
   count: number;
   products: Product[];
+  customerSession: LoginResponse | null;
+  onLogout: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -313,19 +318,35 @@ export function Header({
                 <ThemeToggle />
               </div>
 
-              <a
-                href="#/sign-in"
-                aria-label="Sign in"
-                title="Sign in"
-                className={btn(
-                  "ghost",
-                  "default",
-                  "hidden items-center gap-1.5 md:inline-flex",
-                )}
-              >
-                <User className="h-4 w-4" />
-                <span>Sign in</span>
-              </a>
+              {customerSession ? (
+                <>
+                  <a
+                    href="#/orders"
+                    className={btn("ghost", "default", "hidden md:inline-flex")}
+                  >
+                    Order history
+                  </a>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className={btn("ghost", "icon", "hidden md:inline-flex")}
+                    aria-label="Log out"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </>
+              ) : (
+                <a
+                  href="#/sign-in"
+                  className={btn(
+                    "ghost",
+                    "default",
+                    "hidden items-center gap-1.5 md:inline-flex",
+                  )}
+                >
+                  <User className="h-4 w-4" /> Sign in
+                </a>
+              )}
 
               {bag}
             </div>
@@ -354,28 +375,39 @@ export function Header({
               onClick={() => setMenu(false)}
               className="rounded-md px-3 py-3 text-sm font-medium hover:bg-accent"
             >
-              Shop all products
+              All products
             </a>
 
             <a
-              href="#/cart"
+              href="#/orders"
               onClick={() => setMenu(false)}
               className="rounded-md px-3 py-3 text-sm font-medium hover:bg-accent"
             >
-              Shopping bag ({count})
+              Order history
             </a>
           </nav>
 
           <div className="mt-auto flex flex-col gap-4 border-t pt-5">
-            <a
-              href="#/sign-in"
-              onClick={() => setMenu(false)}
-              className="flex h-11 items-center gap-3 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-            >
-              <User className="h-4 w-4" />
-              Sign in
-            </a>
-
+            {customerSession ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(false);
+                  onLogout();
+                }}
+                className="flex h-11 items-center gap-3 rounded-md border px-4 text-sm font-medium"
+              >
+                <LogOut className="h-4 w-4" /> Log out
+              </button>
+            ) : (
+              <a
+                href="#/sign-in"
+                onClick={() => setMenu(false)}
+                className="flex h-11 items-center gap-3 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
+              >
+                <User className="h-4 w-4" /> Sign in
+              </a>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Appearance</span>
               <ThemeToggle />

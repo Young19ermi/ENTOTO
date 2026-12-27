@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckoutPage } from "./components/CheckoutPage";
 import { CookieBanner } from "./components/CookieBanner";
@@ -20,7 +19,7 @@ import {
 } from "./components/Pages";
 import { Toaster } from "./lib/toast";
 import { fetchProducts, type Product } from "./data/products";
-
+import OrdersPage from "./pages/OrdersPage";
 type Route = {
   key: string;
   seg: string[];
@@ -44,8 +43,8 @@ const LOAD_MS = 300;
 export default function App() {
   const [route, setRoute] = useState<Route>(parse);
   const [routeLoading, setRouteLoading] = useState(false);
-  const [customerSession, setCustomerSession] = useState(
-    () => getCustomerSession(),
+  const [customerSession, setCustomerSession] = useState(() =>
+    getCustomerSession(),
   );
 
   /* PRODUCTS */
@@ -59,9 +58,7 @@ export default function App() {
 
   const [lines, setLines] = useState<CartLine[]>(() => {
     try {
-      const saved = JSON.parse(
-        sessionStorage.getItem("entoto_cart") ?? "[]",
-      );
+      const saved = JSON.parse(sessionStorage.getItem("entoto_cart") ?? "[]");
       return Array.isArray(saved) ? saved : [];
     } catch {
       return [];
@@ -94,9 +91,7 @@ export default function App() {
   const setCartQuantity = useCallback((id: string, quantity: number) => {
     setLines((previous) =>
       previous
-        .map((line) =>
-          line.id === id ? { ...line, qty: quantity } : line,
-        )
+        .map((line) => (line.id === id ? { ...line, qty: quantity } : line))
         .filter((line) => line.qty > 0),
     );
   }, []);
@@ -196,7 +191,11 @@ export default function App() {
   /* CURRENT PAGE */
 
   const [first, second] = route.seg;
-
+  const handleOrdersExpired = useCallback(() => {
+    logoutCustomer();
+    setCustomerSession(null);
+    window.location.hash = "/sign-in?next=orders";
+  }, []);
   const page = (() => {
     if (!first) {
       return {
@@ -282,7 +281,24 @@ export default function App() {
         ),
       };
     }
-
+    if (first === "orders") {
+      return {
+        skeleton: <CartSkeleton />,
+        element: customerSession ? (
+          <OrdersPage onExpired={handleOrdersExpired} />
+        ) : (
+          <div className="mx-auto w-full max-w-md py-16 text-center">
+            <h1 className="text-2xl font-medium">Sign in to see your orders</h1>
+            <a
+              href="#/sign-in?next=orders"
+              className="mt-5 inline-block rounded-md bg-primary px-6 py-3 text-sm text-primary-foreground"
+            >
+              Sign in
+            </a>
+          </div>
+        ),
+      };
+    }
     return {
       skeleton: <ListingSkeleton />,
       element: <ListingPage products={products} />,
@@ -292,7 +308,16 @@ export default function App() {
   return (
     <Toaster>
       <div className="flex min-h-screen flex-col bg-background">
-        <Header count={cartCount} products={products} />
+        <Header
+          count={cartCount}
+          products={products}
+          customerSession={customerSession}
+          onLogout={() => {
+            logoutCustomer();
+            setCustomerSession(null);
+            window.location.hash = "/";
+          }}
+        />
 
         <main className="container flex w-full flex-1 items-start">
           {productsLoading ? (
