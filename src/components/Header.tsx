@@ -395,7 +395,7 @@ export function Header({
                   setMenu(false);
                   onLogout();
                 }}
-                className="flex h-11 items-center gap-3 rounded-md border px-4 text-sm font-medium"
+                className="flex h-11 items-center gap-3 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
               >
                 <LogOut className="h-4 w-4" /> Log out
               </button>
