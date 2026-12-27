@@ -155,13 +155,6 @@ export function HomePage({ products }: { products: Product[] }) {
               Selected pieces from our collection.
             </p>
           </div>
-
-          <a
-            href="#/search"
-            className="shrink-0 text-xs underline underline-offset-4 sm:text-sm"
-          >
-            View all
-          </a>
         </div>
 
         {featured.length > 0 ? (
@@ -179,7 +172,7 @@ export function HomePage({ products }: { products: Product[] }) {
                 {featured.map((product) => (
                   <div
                     key={product.id}
-                    className="w-[68%] min-w-[68%] snap-start overflow-hidden rounded-swipxl border p-1 [&_img]:rounded-xl"
+                    className="w-[68%] min-w-[68%] snap-start overflow-hidden rounded-swipxl p-1 [&_img]:rounded-2xl"
                   >
                     <ProductCard product={product} />
                   </div>
@@ -362,6 +355,8 @@ export const ListingSkeleton = () => (
 
 /* PRODUCT DETAILS */
 
+/* PRODUCT DETAILS */
+
 export function ProductPage({
   slug,
   products,
@@ -397,11 +392,18 @@ export function ProductPage({
     product.stockQuantity !== null &&
     product.stockQuantity <= 0;
 
+  const lowStock =
+    product.trackInventory &&
+    product.stockQuantity !== null &&
+    product.stockQuantity > 0 &&
+    product.stockQuantity <= 5;
+
   return (
     <div className="grid w-full gap-8">
       <Breadcrumbs page={product.name} />
 
-      <div className="grid gap-8 md:grid-cols-2 md:gap-16">
+      <div className="grid gap-10 md:grid-cols-2 md:gap-16">
+        {/* PRODUCT IMAGES */}
         <div className="grid content-start gap-4">
           {product.images.length > 0 ? (
             product.images.map((image, index) => (
@@ -409,7 +411,7 @@ export function ProductPage({
                 key={`${image}-${index}`}
                 src={image}
                 alt={`${product.name} ${index + 1}`}
-                className="h-auto max-h-[650px] w-full bg-muted object-cover"
+                className="h-auto max-h-[750px] w-full bg-muted object-cover"
               />
             ))
           ) : (
@@ -417,45 +419,109 @@ export function ProductPage({
           )}
         </div>
 
+        {/* PRODUCT INFORMATION */}
         <div className="md:sticky md:top-28 md:self-start">
-          <h1 className="text-3xl font-medium">{product.name}</h1>
-          <p className="py-5 text-xl">{fmt(product.price)}</p>
+          <div className="border-b border-border pb-6">
+            <h1 className="text-3xl font-medium tracking-tight md:text-4xl">
+              {product.name}
+            </h1>
 
-          {product.sku && (
-            <p className="mb-4 text-sm text-muted-foreground">
-              SKU: {product.sku}
+            <p className="mt-4 text-xl font-medium tracking-wide">
+              {fmt(product.price)}
             </p>
-          )}
+          </div>
 
-          <p className="mb-6 whitespace-pre-line text-sm leading-7">
-            {product.description || "No product description available."}
-          </p>
+          {/* DESCRIPTION */}
+          <div className="border-b border-border py-6">
+            <p className="whitespace-pre-line text-sm leading-7 text-muted-foreground">
+              {product.description || "No product description available."}
+            </p>
+          </div>
 
+          {/* PRODUCT AVAILABILITY */}
           {product.trackInventory && (
-            <p className="mb-5 text-sm text-muted-foreground">
-              {outOfStock
-                ? "Currently out of stock"
-                : product.stockQuantity !== null
-                  ? `${product.stockQuantity} available`
-                  : "Available"}
-            </p>
+            <div className="border-b border-border py-5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
+                  Availability
+                </span>
+
+                <div className="flex items-center gap-2">
+                  {outOfStock ? (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-red-500" />
+                      <span className="text-sm font-medium text-red-600">
+                        Out of stock
+                      </span>
+                    </>
+                  ) : lowStock ? (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-amber-500" />
+                      <span className="text-sm font-medium text-amber-600">
+                        Only {product.stockQuantity} left
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                      <span className="text-sm font-medium text-emerald-700">
+                        {product.stockQuantity !== null
+                          ? `${product.stockQuantity} available`
+                          : "In stock"}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
           )}
 
+          {/* DEPOSIT INFORMATION */}
           {product.depositRequired && (
-            <p className="mb-5 text-sm text-muted-foreground">
-              A {product.depositPercentage ?? 0}% deposit is required.
-            </p>
+            <div className="border-b border-border py-5">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground">
+                  Deposit required
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-amber-700">
+                    {product.depositPercentage ?? 0}%
+                  </span>
+                  <span className="text-xs text-muted-foreground">upfront</span>
+                </div>
+              </div>
+
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                A deposit is required to confirm your order.
+              </p>
+            </div>
           )}
 
-          <Button className="w-full" onClick={addToCart} disabled={outOfStock}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            {outOfStock ? "Out of stock" : "Add to bag"}
-          </Button>
+          {/* ADD TO BAG */}
+          <div className="pt-6">
+            <Button
+              className="w-full"
+              onClick={addToCart}
+              disabled={outOfStock}
+            >
+              <PlusCircle className="mr-2 h-4 w-4" />
+              {outOfStock ? "Out of stock" : "Add to bag"}
+            </Button>
+
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              Secure your selection and continue to checkout.
+            </p>
+          </div>
         </div>
       </div>
 
-      <section className="mt-10">
-        <h2 className="mb-6 text-2xl">You may also like</h2>
+      {/* RELATED PRODUCTS */}
+      <section className="mt-10 border-t border-border pt-10">
+        <h2 className="mb-6 text-2xl font-medium tracking-tight">
+          You may also like
+        </h2>
+
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {products
             .filter((item) => item.id !== product.id)
