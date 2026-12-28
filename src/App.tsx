@@ -4,6 +4,8 @@ import { CookieBanner } from "./components/CookieBanner";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import AuthPage from "./pages/AuthPage";
+import { useNotifications } from "./hooks/useNotifications";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { getCustomerSession, logoutCustomer } from "./lib/auth";
 import {
   CartPage,
@@ -53,7 +55,13 @@ export default function App() {
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-
+const {
+  notifications,
+  unreadCount,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
+} = useNotifications(products, customerSession?.user.id);
   /* CART */
 
   const [lines, setLines] = useState<CartLine[]>(() => {
@@ -281,6 +289,19 @@ export default function App() {
         ),
       };
     }
+    if (first === "notifications") {
+      return {
+        skeleton: <HomeSkeleton />,
+        element: (
+          <NotificationsPage
+  notifications={notifications}
+  unreadCount={unreadCount}
+  onDelete={deleteNotification}
+  onMarkAllAsRead={markAllAsRead}
+/>
+        ),
+      };
+    }
     if (first === "orders") {
       return {
         skeleton: <CartSkeleton />,
@@ -317,6 +338,7 @@ export default function App() {
             setCustomerSession(null);
             window.location.hash = "/";
           }}
+          unreadCount={unreadCount}
         />
 
         <main className="container flex w-full flex-1 items-start">

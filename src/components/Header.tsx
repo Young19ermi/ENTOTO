@@ -1,15 +1,16 @@
 import { Menu, Moon, Search, ShoppingBag, Sun, User } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
-
+import { Bell } from "lucide-react";
 import { fmt, type Product } from "../data/products";
-
 import { cn } from "../lib/cn";
 import { useTheme } from "../lib/theme";
 import { btn, Button, Sheet, Spinner } from "./ui";
 import { Logo } from "./Logo";
 import { ClipboardList, LogOut } from "lucide-react";
 import type { LoginResponse } from "../lib/auth";
+import { NotificationBell } from "./NotificationBell";
+import type { StoreNotification } from "../hooks/useNotifications";
 /* THEME TOGGLE */
 
 export const ThemeToggle = () => {
@@ -234,11 +235,13 @@ export function Header({
   products,
   customerSession,
   onLogout,
+  unreadCount,
 }: {
   count: number;
   products: Product[];
   customerSession: LoginResponse | null;
   onLogout: () => void;
+  unreadCount: number;
 }) {
   const [menu, setMenu] = useState(false);
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -348,6 +351,19 @@ export function Header({
                 </a>
               )}
 
+              <a
+                href="#/notifications"
+                aria-label="Notifications"
+                className="relative inline-flex h-9 w-9 items-center justify-center"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[9px] text-background">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </a>
+
               {bag}
             </div>
           </div>
@@ -377,7 +393,19 @@ export function Header({
             >
               All products
             </a>
+            <a
+              href="#/notifications"
+              onClick={() => setMenu(false)}
+              className="flex items-center justify-between rounded-md px-3 py-3 text-sm font-medium hover:bg-accent"
+            >
+              <span>Notifications</span>
 
+              {unreadCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] text-background">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </a>
             <a
               href="#/orders"
               onClick={() => setMenu(false)}
