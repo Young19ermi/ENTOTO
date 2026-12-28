@@ -4,6 +4,7 @@ import { CookieBanner } from "./components/CookieBanner";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import AuthPage from "./pages/AuthPage";
+import { PushNotificationSettings } from "./components/PushNotificationSettings";
 import { useNotifications } from "./hooks/useNotifications";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { getCustomerSession, logoutCustomer } from "./lib/auth";
@@ -22,6 +23,7 @@ import {
 import { Toaster } from "./lib/toast";
 import { fetchProducts, type Product } from "./data/products";
 import OrdersPage from "./pages/OrdersPage";
+
 type Route = {
   key: string;
   seg: string[];
@@ -55,13 +57,15 @@ export default function App() {
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
-const {
-  notifications,
-  unreadCount,
-  markAsRead,
-  markAllAsRead,
-  deleteNotification,
-} = useNotifications(products, customerSession?.user.id);
+
+  const {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    deleteNotification,
+  } = useNotifications(products, customerSession?.user.id);
+
   /* CART */
 
   const [lines, setLines] = useState<CartLine[]>(() => {
@@ -138,6 +142,7 @@ const {
     } catch {
       // Continue if storage is unavailable.
     }
+
     setConsent(value);
     setCookieOpen(false);
   };
@@ -199,11 +204,13 @@ const {
   /* CURRENT PAGE */
 
   const [first, second] = route.seg;
+
   const handleOrdersExpired = useCallback(() => {
     logoutCustomer();
     setCustomerSession(null);
     window.location.hash = "/sign-in?next=orders";
   }, []);
+
   const page = (() => {
     if (!first) {
       return {
@@ -255,6 +262,7 @@ const {
               <p className="mt-3 text-sm text-muted-foreground">
                 Log in or create an account to submit your order.
               </p>
+
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <a
                   href="#/sign-in?next=checkout"
@@ -262,6 +270,7 @@ const {
                 >
                   Log in
                 </a>
+
                 <a
                   href="#/create-account?next=checkout"
                   className="rounded-md border px-6 py-3 text-sm"
@@ -289,19 +298,27 @@ const {
         ),
       };
     }
+
     if (first === "notifications") {
       return {
         skeleton: <HomeSkeleton />,
         element: (
-          <NotificationsPage
-  notifications={notifications}
-  unreadCount={unreadCount}
-  onDelete={deleteNotification}
-  onMarkAllAsRead={markAllAsRead}
-/>
+          <>
+            {customerSession && (
+              <PushNotificationSettings session={customerSession} />
+            )}
+
+            <NotificationsPage
+              notifications={notifications}
+              unreadCount={unreadCount}
+              onDelete={deleteNotification}
+              onMarkAllAsRead={markAllAsRead}
+            />
+          </>
         ),
       };
     }
+
     if (first === "orders") {
       return {
         skeleton: <CartSkeleton />,
@@ -310,6 +327,7 @@ const {
         ) : (
           <div className="mx-auto w-full max-w-md py-16 text-center">
             <h1 className="text-2xl font-medium">Sign in to see your orders</h1>
+
             <a
               href="#/sign-in?next=orders"
               className="mt-5 inline-block rounded-md bg-primary px-6 py-3 text-sm text-primary-foreground"
@@ -320,6 +338,7 @@ const {
         ),
       };
     }
+
     return {
       skeleton: <ListingSkeleton />,
       element: <ListingPage products={products} />,
@@ -352,6 +371,7 @@ const {
               <p className="mt-3 max-w-md text-sm text-muted-foreground">
                 {productsError}
               </p>
+
               <button
                 type="button"
                 onClick={() => setRetry((value) => value + 1)}

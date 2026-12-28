@@ -105,7 +105,7 @@ export function NotificationBell({
 
           <div className="absolute right-0 top-full z-50 mt-3 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-md border border-border bg-background shadow-xl">
             <div className="flex items-center justify-between border-b px-4 py-4">
-              <div>
+              {/* <div>
                 <h2 className="text-sm font-semibold">Notifications</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {unreadCount
@@ -123,7 +123,7 @@ export function NotificationBell({
                   <CheckCheck className="h-3.5 w-3.5" />
                   Mark all read
                 </button>
-              )}
+              )} */}
             </div>
 
             <div className="max-h-[420px] overflow-y-auto">
