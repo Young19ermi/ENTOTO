@@ -6,24 +6,40 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {
       title: "ENTOTO",
-      body: event.data?.text() || "You have a new notification."
+      body: event.data?.text() || "You have a new notification.",
     };
   }
 
   const title = data.title || "ENTOTO";
 
   const options = {
-    body: data.body || "You have a new notification.",
-    icon: data.icon || "/logo.svg",
-    badge: data.badge || "/logo.svg",
+    body: data.body || "You have a new update from ENTOTO.",
+
+    // Main ENTOTO branding
+    icon: data.icon || "/icon-192.png",
+
+    // Small notification badge
+    badge: data.badge || "/icon-192.png",
+
+    // Optional large image, such as a product or delivery image
+    ...(data.image ? { image: data.image } : {}),
+
+    // Group related notifications
     tag: data.tag || "entoto-notification",
+
+    // Allow newer notifications with the same tag to replace older ones
+    renotify: false,
+
+    // Native notification timestamp
+    timestamp: Date.now(),
+
     data: {
-      url: data.url || "/"
-    }
+      url: data.url || "/",
+    },
   };
 
   event.waitUntil(
-    self.registration.showNotification(title, options)
+    self.registration.showNotification(title, options),
   );
 });
 
@@ -32,22 +48,25 @@ self.addEventListener("notificationclick", (event) => {
 
   const targetUrl = new URL(
     event.notification.data?.url || "/",
-    self.location.origin
+    self.location.origin,
   ).href;
 
   event.waitUntil(
     clients.matchAll({
       type: "window",
-      includeUncontrolled: true
+      includeUncontrolled: true,
     }).then((windowClients) => {
       for (const client of windowClients) {
-        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        if (
+          client.url.startsWith(self.location.origin) &&
+          "focus" in client
+        ) {
           client.navigate(targetUrl);
           return client.focus();
         }
       }
 
       return clients.openWindow(targetUrl);
-    })
+    }),
   );
 });

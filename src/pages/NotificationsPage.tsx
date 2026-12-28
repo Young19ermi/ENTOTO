@@ -88,16 +88,6 @@ export function NotificationsPage({
               happening at ENTOTO.
             </p>
           </div>
-
-          {unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={onMarkAllAsRead}
-              className="w-fit border-b border-foreground pb-1 text-xs font-medium transition-opacity hover:opacity-60"
-            >
-              Mark all as read
-            </button>
-          )}
         </div>
 
         {/* Filters */}
