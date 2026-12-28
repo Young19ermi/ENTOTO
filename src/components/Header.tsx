@@ -1,5 +1,6 @@
 import { Menu, Moon, Search, ShoppingBag, Sun, User } from "lucide-react";
-
+import type { MouseEvent as ReactMouseEvent } from "react";
+import { customerFetch } from "../lib/auth";
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { fmt, type Product } from "../data/products";
@@ -271,7 +272,59 @@ export function Header({
       )}
     </a>
   );
+  const handleNotificationsClick = async (
+    event: ReactMouseEvent<HTMLAnchorElement>,
+  ) => {
+    event.preventDefault();
 
+    try {
+      if (customerSession && "Notification" in window) {
+        let permission = Notification.permission;
+
+        if (permission === "default") {
+          permission = await Notification.requestPermission();
+        }
+
+        if (
+          permission === "granted" &&
+          "serviceWorker" in navigator &&
+          "PushManager" in window
+        ) {
+          const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+
+          if (!publicKey) {
+            throw new Error("VAPID public key is missing.");
+          }
+
+          const registration = await navigator.serviceWorker.ready;
+
+          let subscription = await registration.pushManager.getSubscription();
+
+          if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(
+                publicKey,
+              ) as BufferSource,
+            });
+          }
+
+          const response = await customerFetch("/notifications/subscribe", {
+            method: "POST",
+            body: JSON.stringify(subscription.toJSON()),
+          });
+
+          if (!response.ok) {
+            throw new Error("Unable to save push subscription.");
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Push notification setup failed:", error);
+    }
+
+    window.location.hash = "/notifications";
+  };
   return (
     <div className="sticky top-0 z-50 border-b bg-background">
       <header>
@@ -350,13 +403,14 @@ export function Header({
                   <User className="h-4 w-4" /> Sign in
                 </a>
               )}
-
               <a
                 href="#/notifications"
+                onClick={handleNotificationsClick}
                 aria-label="Notifications"
                 className="relative inline-flex h-9 w-9 items-center justify-center"
               >
                 <Bell className="h-4 w-4" />
+
                 {unreadCount > 0 && (
                   <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[9px] text-background">
                     {unreadCount > 99 ? "99+" : unreadCount}
@@ -459,4 +513,11 @@ export function Header({
       </Sheet>
     </div>
   );
+}
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const base64 = base64String.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob(base64 + padding);
+
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }

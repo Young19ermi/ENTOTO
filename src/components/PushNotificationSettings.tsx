@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Loader2 } from "lucide-react";
 import { customerFetch, type LoginResponse } from "../lib/auth";
@@ -9,30 +10,15 @@ type Props = {
 type Status = "checking" | "enabled" | "disabled" | "unsupported";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const base64 = base64String
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
-
+  const base64 = base64String.replace(/-/g, "+").replace(/_/g, "/");
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const raw = atob(base64 + padding);
 
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
-function isIosHomeScreenApp(): boolean {
-  const isIos =
-    /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-
-  return isIos && !isStandalone;
-}
-
 export function PushNotificationSettings({ session }: Props) {
-  const [status, setStatus] = useState<Status>("checking");
+  const [status, setStatus] = useState<Status>("disabled");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -54,31 +40,30 @@ export function PushNotificationSettings({ session }: Props) {
         return;
       }
 
+      // Never hide the Enable button while checking.
+      setStatus("disabled");
+
       try {
-        const registration = await navigator.serviceWorker.ready;
+        const registration =
+          await navigator.serviceWorker.getRegistration("/");
+
+        if (!registration) return;
+
         const subscription =
           await registration.pushManager.getSubscription();
 
-        if (!subscription) {
-          if (!cancelled) setStatus("disabled");
-          return;
+        if (cancelled) return;
+
+        if (subscription && Notification.permission === "granted") {
+          setStatus("enabled");
         }
-
-        // Ensure the current logged-in customer owns this device subscription.
-        const response = await customerFetch("/notifications/subscribe", {
-          method: "POST",
-          body: JSON.stringify(subscription.toJSON()),
-        });
-
-        if (!response.ok) {
-          throw new Error("Unable to register this device.");
-        }
-
-        if (!cancelled) setStatus("enabled");
-      } catch {
+      } catch (err) {
         if (!cancelled) {
-          setStatus("disabled");
-          setError("Unable to check notification settings. Please try again.");
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to check notification settings."
+          );
         }
       }
     }
@@ -96,11 +81,11 @@ export function PushNotificationSettings({ session }: Props) {
 
     try {
       if (!session) {
-        throw new Error("Please sign in before enabling notifications.");
+        throw new Error("Please sign in first.");
       }
 
       if (!window.isSecureContext) {
-        throw new Error("Notifications require a secure HTTPS connection.");
+        throw new Error("Notifications require HTTPS.");
       }
 
       if (
@@ -108,32 +93,47 @@ export function PushNotificationSettings({ session }: Props) {
         !("PushManager" in window) ||
         !("Notification" in window)
       ) {
-        throw new Error("Push notifications are not supported by this browser.");
-      }
-
-      if (isIosHomeScreenApp()) {
-        throw new Error(
-          "On iPhone or iPad, add ENTOTO to your Home Screen and open it from there before enabling notifications."
-        );
+        throw new Error("Your browser does not support push notifications.");
       }
 
       const publicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 
       if (!publicKey) {
-        throw new Error("The notification public key has not been configured.");
+        throw new Error("VITE_VAPID_PUBLIC_KEY is missing.");
       }
 
-      const permission = await Notification.requestPermission();
+      const permission =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
 
       if (permission !== "granted") {
-        throw new Error(
-          permission === "denied"
-            ? "Notifications are blocked in your browser settings."
-            : "Please allow notifications to continue."
-        );
+        throw new Error("Please allow notifications in your browser.");
       }
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration =
+        await navigator.serviceWorker.register("/sw.js", {
+          scope: "/",
+        });
+
+      if (!registration.active) {
+        await new Promise<void>((resolve, reject) => {
+          const worker =
+            registration.installing || registration.waiting;
+
+          if (!worker) {
+            reject(new Error("Service worker is not available."));
+            return;
+          }
+
+          worker.addEventListener("statechange", () => {
+            if (worker.state === "activated") resolve();
+            if (worker.state === "redundant") {
+              reject(new Error("Service worker installation failed."));
+            }
+          });
+        });
+      }
 
       let subscription =
         await registration.pushManager.getSubscription();
@@ -141,7 +141,8 @@ export function PushNotificationSettings({ session }: Props) {
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+          applicationServerKey:
+            urlBase64ToUint8Array(publicKey) as BufferSource,
         });
       }
 
@@ -151,8 +152,9 @@ export function PushNotificationSettings({ session }: Props) {
       });
 
       if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || "Unable to save your subscription.");
+        throw new Error(
+          `Subscription API failed (${response.status}): ${await response.text()}`
+        );
       }
 
       setStatus("enabled");
@@ -160,7 +162,7 @@ export function PushNotificationSettings({ session }: Props) {
       setError(
         err instanceof Error
           ? err.message
-          : "Something went wrong while enabling notifications."
+          : "Unable to enable notifications."
       );
     } finally {
       setLoading(false);
@@ -172,9 +174,11 @@ export function PushNotificationSettings({ session }: Props) {
     setError("");
 
     try {
-      const registration = await navigator.serviceWorker.ready;
+      const registration =
+        await navigator.serviceWorker.getRegistration("/");
+
       const subscription =
-        await registration.pushManager.getSubscription();
+        await registration?.pushManager.getSubscription();
 
       if (subscription) {
         const response = await customerFetch("/notifications/unsubscribe", {
@@ -185,7 +189,7 @@ export function PushNotificationSettings({ session }: Props) {
         });
 
         if (!response.ok) {
-          throw new Error("Unable to remove your device from notifications.");
+          throw new Error(`Unsubscribe failed (${response.status}).`);
         }
 
         await subscription.unsubscribe();
@@ -211,9 +215,7 @@ export function PushNotificationSettings({ session }: Props) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">
-            Push notifications
-          </h2>
+          <h2 className="text-base font-semibold">Push notifications</h2>
 
           <p className="mt-1 text-sm text-muted-foreground">
             Get updates about your orders and newly available products,
@@ -233,43 +235,30 @@ export function PushNotificationSettings({ session }: Props) {
           )}
 
           {error && (
-            <p className="mt-3 text-sm text-destructive">
+            <p className="mt-3 break-words text-sm text-destructive">
               {error}
             </p>
           )}
 
           <div className="mt-4">
-            {status === "checking" ? (
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Checking notification settings...
-              </span>
-            ) : status === "enabled" ? (
+            {status === "enabled" ? (
               <button
                 type="button"
                 onClick={disableNotifications}
                 disabled={loading}
-                className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
               >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <BellOff className="h-4 w-4" />
-                )}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellOff className="h-4 w-4" />}
                 Disable notifications
               </button>
-            ) : status === "disabled" ? (
+            ) : status !== "unsupported" ? (
               <button
                 type="button"
                 onClick={enableNotifications}
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                disabled={loading || !session}
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
               >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Bell className="h-4 w-4" />
-                )}
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
                 Enable notifications
               </button>
             ) : null}

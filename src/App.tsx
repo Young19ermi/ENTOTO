@@ -4,7 +4,6 @@ import { CookieBanner } from "./components/CookieBanner";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import AuthPage from "./pages/AuthPage";
-import { PushNotificationSettings } from "./components/PushNotificationSettings";
 import { useNotifications } from "./hooks/useNotifications";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { getCustomerSession, logoutCustomer } from "./lib/auth";
@@ -303,18 +302,12 @@ export default function App() {
       return {
         skeleton: <HomeSkeleton />,
         element: (
-          <>
-            {customerSession && (
-              <PushNotificationSettings session={customerSession} />
-            )}
-
-            <NotificationsPage
-              notifications={notifications}
-              unreadCount={unreadCount}
-              onDelete={deleteNotification}
-              onMarkAllAsRead={markAllAsRead}
-            />
-          </>
+          <NotificationsPage
+            notifications={notifications}
+            unreadCount={unreadCount}
+            onDelete={deleteNotification}
+            onMarkAllAsRead={markAllAsRead}
+          />
         ),
       };
     }
