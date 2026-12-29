@@ -1,72 +1,41 @@
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(clients.claim()));
+
 self.addEventListener("push", (event) => {
   let data = {};
-
   try {
-    data = event.data ? event.data.json() : {};
+    data = event.data?.json() ?? {};
   } catch {
-    data = {
-      title: "ENTOTO",
-      body: event.data?.text() || "You have a new notification.",
-    };
+    data = { body: event.data?.text() };
   }
 
-  const title = data.title || "ENTOTO";
-
-  const options = {
-    body: data.body || "You have a new update from ENTOTO.",
-
-    // Main ENTOTO branding
-    icon: data.icon || "/icon-192.png",
-
-    // Small notification badge
-    badge: data.badge || "/icon-512.png",
-
-    // Optional large image, such as a product or delivery image
-    ...(data.image ? { image: data.image } : {}),
-
-    // Group related notifications
-    tag: data.tag || "entoto-notification",
-
-    // Allow newer notifications with the same tag to replace older ones
-    renotify: false,
-
-    // Native notification timestamp
-    timestamp: Date.now(),
-
-    data: {
-      url: data.url || "/",
-    },
-  };
-
   event.waitUntil(
-    self.registration.showNotification(title, options),
+    self.registration.showNotification(data.title || "ENTOTO", {
+      body: data.body || "You have a new update from ENTOTO.",
+      icon: data.icon || "/icon-192.png",
+      badge: data.badge || "/badge-96.png",
+      ...(data.image && { image: data.image }),
+      ...(data.tag && { tag: data.tag }), // e.g. "order-1234"
+      timestamp: Date.now(),
+      data: { url: data.url || "/" },
+    }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const targetUrl = new URL(
-    event.notification.data?.url || "/",
-    self.location.origin,
-  ).href;
+  let url = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (url.origin !== self.location.origin) url = new URL("/", self.location.origin);
 
-  event.waitUntil(
-    clients.matchAll({
-      type: "window",
-      includeUncontrolled: true,
-    }).then((windowClients) => {
-      for (const client of windowClients) {
-        if (
-          client.url.startsWith(self.location.origin) &&
-          "focus" in client
-        ) {
-          client.navigate(targetUrl);
-          return client.focus();
-        }
-      }
-
-      return clients.openWindow(targetUrl);
-    }),
-  );
+  event.waitUntil((async () => {
+    const [client] = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (client) {
+      try {
+        await client.navigate(url.href);
+        return await client.focus();
+      } catch {}
+    }
+    return clients.openWindow(url.href);
+  })());
 });
