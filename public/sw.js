@@ -19,7 +19,7 @@ self.addEventListener("push", (event) => {
     icon: data.icon || "/icon-192.png",
 
     // Small notification badge
-    badge: data.badge || "/notification-badge.png",
+    badge: data.badge || "/icon-512.png",
 
     // Optional large image, such as a product or delivery image
     ...(data.image ? { image: data.image } : {}),
