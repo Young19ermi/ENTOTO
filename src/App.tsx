@@ -4,6 +4,7 @@ import { CookieBanner } from "./components/CookieBanner";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import AuthPage from "./pages/AuthPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { useNotifications } from "./hooks/useNotifications";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { getCustomerSession, logoutCustomer } from "./lib/auth";
@@ -202,8 +203,48 @@ export default function App() {
 
   /* CURRENT PAGE */
 
-  const [first, second] = route.seg;
+const [first, second] = route.seg;
 
+const isKnownRoute = (() => {
+  const segments = route.seg;
+
+  // Homepage
+  if (segments.length === 0) return true;
+
+  // Routes that accept exactly one segment
+  if (
+    segments.length === 1 &&
+    [
+      "search",
+      "cart",
+      "sign-in",
+      "create-account",
+      "checkout",
+      "notifications",
+      "orders",
+    ].includes(segments[0])
+  ) {
+    return true;
+  }
+
+  // Product detail route
+  if (segments.length === 2 && segments[0] === "products") {
+    return true;
+  }
+
+  return false;
+})();
+
+const productSlugNotFound =
+  first === "products" &&
+  route.seg.length === 2 &&
+  !productsLoading &&
+  !productsError &&
+  !products.some(
+    (product) => product.slug === second || product.id === second
+  );
+
+const showNotFound = !isKnownRoute || productSlugNotFound;
   const handleOrdersExpired = useCallback(() => {
     logoutCustomer();
     setCustomerSession(null);
@@ -354,7 +395,9 @@ export default function App() {
         />
 
         <main className="container flex w-full flex-1 items-start">
-          {productsLoading ? (
+          {showNotFound ? (
+            <NotFoundPage />
+          ) : productsLoading ? (
             <div className="w-full" aria-busy="true">
               {page.skeleton}
             </div>
